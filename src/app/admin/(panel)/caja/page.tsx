@@ -91,24 +91,38 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
   // Detalle de un corte ya cerrado
   // Vendedores: no ven cortes anteriores ni pueden corregirlos; si no es a ciegas ven cómo quedó el suyo
   if (viewId && !admin) {
-    const closed = showExpected ? await sessionById(viewId) : null;
+    // El vendedor solo ve (e imprime) el último corte, el que acaba de hacer
+    const [closed, latest] = await Promise.all([sessionById(viewId), recentSessions(1)]);
+    const mine = closed?.closed_at && latest[0]?.id === closed.id ? closed : null;
+    const summary = mine && showExpected ? await sessionSummary(mine) : null;
     return (
       <div className="max-w-xl space-y-4">
-        <PageTitle>Corte de caja</PageTitle>
+        <PageTitle>Corte de caja{mine ? ` #${mine.id}` : ""}</PageTitle>
         {messages}
-        {closed?.closed_at && closed.expected_cash != null && (
+        {mine && (
           <>
-            <Difference counted={closed.counted_cash ?? 0} expected={closed.expected_cash} />
-            <section className="card space-y-1 text-sm">
-              <Row label="Debía haber" value={money(closed.expected_cash)} />
-              <Row label="Contado" value={money(closed.counted_cash ?? 0)} strong />
-            </section>
+            {showExpected && mine.expected_cash != null && <Difference counted={mine.counted_cash ?? 0} expected={mine.expected_cash} />}
+            {summary ? (
+              <SummaryCard s={mine} summary={summary} title="Resumen del turno" />
+            ) : (
+              <section className="card space-y-1 text-sm">
+                <p className="text-cafe-600">
+                  {dateTime(mine.opened_at)} → {dateTime(mine.closed_at!)}
+                </p>
+                <Row label="Fondo inicial" value={money(mine.opening_cash)} />
+                <Row label="Efectivo contado" value={money(mine.counted_cash ?? 0)} strong />
+              </section>
+            )}
+            {mine.close_note && <p className="card text-sm">Nota: {mine.close_note}</p>}
           </>
         )}
-        <p className="card text-sm">✓ Corte registrado. El administrador revisará el conteo.</p>
-        <Link href="/admin/pos" className="btn-primary">
-          Ir a la caja
-        </Link>
+        <p className="card text-sm print:hidden">✓ Corte registrado. El administrador revisará el conteo.</p>
+        <div className="flex gap-2 print:hidden">
+          {mine && <PrintPageButton label="🖨️ Imprimir corte" />}
+          <Link href="/admin/pos" className="btn-primary">
+            Ir a la caja
+          </Link>
+        </div>
       </div>
     );
   }
