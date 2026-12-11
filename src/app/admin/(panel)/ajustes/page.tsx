@@ -39,6 +39,16 @@ export default async function SettingsPage() {
         <Field label="Dirección" className="sm:col-span-2">
           <input name="address" className="input" defaultValue={s.address} />
         </Field>
+        <label className="flex items-start gap-2 text-sm sm:col-span-2">
+          <input type="checkbox" name="cash_blind" className="mt-1" defaultChecked={s.cash_blind} />
+          <span>
+            <strong>Corte a ciegas para vendedores</strong>
+            <span className="block text-cafe-600">
+              Si lo activas, los vendedores cuentan el efectivo sin ver cuánto debería haber ni las ventas del turno. El
+              administrador siempre lo ve.
+            </span>
+          </span>
+        </label>
         <div className="sm:col-span-2">
           <button className="btn-primary">Guardar ajustes</button>
         </div>

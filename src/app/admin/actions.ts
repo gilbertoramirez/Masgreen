@@ -552,6 +552,7 @@ export async function saveSettings(formData: FormData) {
   );
   await setSetting("address", str(formData, "address"));
   await setSetting("hours", str(formData, "hours"));
+  await setSetting("cash_blind", formData.get("cash_blind") ? "1" : "0");
   done();
 }
 

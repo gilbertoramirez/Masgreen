@@ -27,7 +27,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
       <PageTitle>Usuarios</PageTitle>
       <p className="-mt-3 text-sm text-cafe-600">
         Cada persona entra con su nombre y un PIN de 4 a 6 números. Los <b>vendedores</b> solo cobran en Caja, atienden Pedidos (sin
-        cancelarlos), ven el Menú sin costos ni margen y hacen el corte de caja sin ver cuánto debería haber. Los{" "}
+        cancelarlos), ven el Menú sin costos ni margen y hacen el corte de caja (a ciegas solo si lo activas en Ajustes). Los{" "}
         <b>administradores</b> ven todo.
       </p>
       {sp.error && <p className="rounded-lg bg-red-50 p-2 text-sm text-red-700">{ERRORS[sp.error] ?? "No se pudo guardar."}</p>}

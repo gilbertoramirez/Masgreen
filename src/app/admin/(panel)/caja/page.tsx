@@ -1,4 +1,5 @@
 import { requireStaff } from "@/lib/auth";
+import { getSettings } from "@/lib/settings";
 import CashCounter from "@/components/admin/CashCounter";
 import Link from "next/link";
 import { Field, PageTitle } from "@/components/admin/ui";
@@ -74,6 +75,8 @@ function SummaryCard({ s, summary, title }: { s: CashSession; summary: CashSumma
 
 export default async function CashPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const admin = (await requireStaff()).role === "admin";
+  // Quién ve cuánto debe haber: el administrador siempre; los vendedores salvo con "corte a ciegas"
+  const showExpected = admin || !(await getSettings()).cash_blind;
   const sp = await searchParams;
   const ok = typeof sp.ok === "string" ? sp.ok : null;
   const error = typeof sp.error === "string" ? sp.error : null;
@@ -86,12 +89,22 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
   );
 
   // Detalle de un corte ya cerrado
-  // Vendedores: el detalle del corte (diferencia, ventas) solo lo ve el administrador
+  // Vendedores: no ven cortes anteriores ni pueden corregirlos; si no es a ciegas ven cómo quedó el suyo
   if (viewId && !admin) {
+    const closed = showExpected ? await sessionById(viewId) : null;
     return (
       <div className="max-w-xl space-y-4">
         <PageTitle>Corte de caja</PageTitle>
         {messages}
+        {closed?.closed_at && closed.expected_cash != null && (
+          <>
+            <Difference counted={closed.counted_cash ?? 0} expected={closed.expected_cash} />
+            <section className="card space-y-1 text-sm">
+              <Row label="Debía haber" value={money(closed.expected_cash)} />
+              <Row label="Contado" value={money(closed.counted_cash ?? 0)} strong />
+            </section>
+          </>
+        )}
         <p className="card text-sm">✓ Corte registrado. El administrador revisará el conteo.</p>
         <Link href="/admin/pos" className="btn-primary">
           Ir a la caja
@@ -193,7 +206,7 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
             🟢 Caja abierta desde {dateTime(s.opened_at)} con fondo de {money(s.opening_cash)}
             {s.open_note ? ` · ${s.open_note}` : ""}
           </p>
-          {admin && <SummaryCard s={s} summary={summary} title="Turno en curso" />}
+          {showExpected && <SummaryCard s={s} summary={summary} title="Turno en curso" />}
 
           {admin && (
           <form action={cashMovement} className="card space-y-3 text-sm">
@@ -224,10 +237,10 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
           </form>
           )}
 
-          <ConfirmCloseForm action={closeCash} expected={admin ? summary.expected : undefined}>
+          <ConfirmCloseForm action={closeCash} expected={showExpected ? summary.expected : undefined}>
             <h2 className="font-semibold">🔒 Cerrar caja</h2>
             <p className="text-cafe-600">
-              {admin ? (
+              {showExpected ? (
                 <>
                   Cuenta todo el efectivo del cajón. Debe haber <b>{money(summary.expected)}</b>.
                 </>
@@ -235,7 +248,7 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
                 "Cuenta el efectivo del cajón: escribe cuántos billetes y monedas hay de cada uno y se suma solo."
               )}
             </p>
-            <CashCounter expected={admin ? summary.expected : undefined} />
+            <CashCounter expected={showExpected ? summary.expected : undefined} />
             <Field label="Nota (opcional)">
               <input name="note" className="input" placeholder="Quién cierra, observaciones…" />
             </Field>

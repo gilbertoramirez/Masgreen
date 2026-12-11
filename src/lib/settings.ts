@@ -14,6 +14,8 @@ export type Settings = {
   /** Envío gratis desde este subtotal (centavos). 0 = desactivado */
   free_delivery_from: number;
   store_open: boolean;
+  /** Corte a ciegas: los vendedores no ven cuánto debe haber en la caja */
+  cash_blind: boolean;
   address: string;
   hours: string;
   /** Comisión por pago en línea trasladada al cliente */
@@ -44,6 +46,7 @@ export async function getSettings(): Promise<Settings> {
     min_delivery_order: Number(m.min_delivery_order ?? 0),
     free_delivery_from: Number(m.free_delivery_from ?? 0),
     store_open: m.store_open !== "0",
+    cash_blind: m.cash_blind === "1",
     address: m.address ?? "",
     hours: m.hours ?? "",
     online_fee: {
