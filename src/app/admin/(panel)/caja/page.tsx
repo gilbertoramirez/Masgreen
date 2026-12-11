@@ -6,7 +6,8 @@ import PrintPageButton from "@/components/admin/PrintPageButton";
 import { currentSession, recentSessions, sessionById, sessionMovements, sessionSummary, type CashSession, type CashSummary } from "@/lib/cash";
 import { dateTime, money } from "@/lib/format";
 import { PAYMENT_LABEL } from "@/lib/types";
-import { cashMovement, closeCash, openCash } from "../../actions";
+import { cashMovement, closeCash, correctCashCount, openCash, reopenCash } from "../../actions";
+import ConfirmCloseForm from "@/components/admin/ConfirmCloseForm";
 
 export const dynamic = "force-dynamic";
 
@@ -101,7 +102,9 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
   if (viewId) {
     const s = await sessionById(viewId);
     if (s?.closed_at) {
-      const [summary, moves] = await Promise.all([sessionSummary(s), sessionMovements(s.id)]);
+      const [summary, moves, open, recent] = await Promise.all([sessionSummary(s), sessionMovements(s.id), currentSession(), recentSessions(1)]);
+      // Solo el último corte se puede reabrir, y solo si no hay otra caja abierta
+      const canReopen = !open && recent[0]?.id === s.id;
       return (
         <div className="max-w-xl space-y-4">
           <PageTitle>Corte de caja #{s.id}</PageTitle>
@@ -117,6 +120,35 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
             </section>
           )}
           {s.close_note && <p className="card text-sm">Nota: {s.close_note}</p>}
+
+          {/* Administrador: corregir si hizo falta algo en el conteo */}
+          <details className="card text-sm print:hidden">
+            <summary className="cursor-pointer font-semibold">✏️ Corregir conteo de este corte</summary>
+            <form action={correctCashCount} className="mt-3 space-y-3">
+              <input type="hidden" name="id" value={s.id} />
+              <p className="text-cafe-600">
+                Se contó <b>{money(s.counted_cash ?? 0)}</b>. Vuelve a contar o escribe el total correcto; queda registrado quién lo
+                corrigió y por qué.
+              </p>
+              <CashCounter expected={s.expected_cash ?? summary.expected} />
+              <Field label="Motivo de la corrección">
+                <input name="reason" className="input" placeholder="Faltó contar un billete, error al escribir…" required />
+              </Field>
+              <button className="btn-primary w-full">Guardar corrección</button>
+            </form>
+          </details>
+          {canReopen && (
+            <details className="card text-sm print:hidden">
+              <summary className="cursor-pointer font-semibold">↩️ Reabrir la caja</summary>
+              <p className="mt-2 text-cafe-600">
+                Úsalo si se cerró por error o faltó registrar ventas o movimientos: la caja vuelve a quedar abierta con este
+                turno y después la cierras otra vez.
+              </p>
+              <form action={reopenCash.bind(null, s.id)} className="mt-3">
+                <button className="btn-secondary w-full">Reabrir caja</button>
+              </form>
+            </details>
+          )}
           <div className="flex gap-2 print:hidden">
             <PrintPageButton />
             <Link href="/admin/caja" className="btn-secondary">
@@ -192,7 +224,7 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
           </form>
           )}
 
-          <form action={closeCash} className="card space-y-3 text-sm">
+          <ConfirmCloseForm action={closeCash} expected={admin ? summary.expected : undefined}>
             <h2 className="font-semibold">🔒 Cerrar caja</h2>
             <p className="text-cafe-600">
               {admin ? (
@@ -207,8 +239,7 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
             <Field label="Nota (opcional)">
               <input name="note" className="input" placeholder="Quién cierra, observaciones…" />
             </Field>
-            <button className="btn-primary w-full py-3">Cerrar caja y hacer corte</button>
-          </form>
+          </ConfirmCloseForm>
         </>
       )}
 

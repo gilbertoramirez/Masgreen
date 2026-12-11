@@ -24,7 +24,7 @@ import {
 } from "@/lib/orders";
 import { getSettings, setSetting } from "@/lib/settings";
 import { sendNtfy } from "@/lib/notify";
-import { addMovement, CashError, closeSession, openSession } from "@/lib/cash";
+import { addMovement, CashError, closeSession, openSession, correctCount, reopenSession } from "@/lib/cash";
 import { setCategoryPhoto, setProductPhoto } from "@/lib/images";
 import { assignBarcode, findByBarcode, normalizeBarcode, type BarcodeMatch } from "@/lib/barcode";
 import { normalizePhone, type LoyaltyStatus } from "@/lib/loyaltyRules";
@@ -629,6 +629,33 @@ export async function testNtfy(): Promise<{ ok: boolean; text: string }> {
 
 function cashBack(params: Record<string, string>): never {
   redirect(`/admin/caja?${new URLSearchParams(params).toString()}`);
+}
+
+/** Administrador: corrige lo contado en un corte ya cerrado. */
+export async function correctCashCount(formData: FormData) {
+  const session = await requireAdmin();
+  const id = int(formData, "id");
+  if (str(formData, "counted") === "") cashBack({ id: String(id), error: "Escribe cuánto efectivo había." });
+  try {
+    await correctCount(id, toCents(formData.get("counted")), str(formData, "reason"), session.name);
+  } catch (e) {
+    if (e instanceof CashError) cashBack({ id: String(id), error: e.message });
+    throw e;
+  }
+  cashBack({ id: String(id), ok: "Conteo corregido." });
+}
+
+/** Administrador: reabre el último corte para registrar lo que faltó y volver a cerrar. */
+export async function reopenCash(id: number) {
+  const session = await requireAdmin();
+  try {
+    await reopenSession(Number(id), session.name);
+  } catch (e) {
+    if (e instanceof CashError) cashBack({ id: String(id), error: e.message });
+    throw e;
+  }
+  done();
+  cashBack({ ok: "Caja reabierta. Registra lo que faltó y vuelve a cerrar." });
 }
 
 export async function openCash(formData: FormData) {

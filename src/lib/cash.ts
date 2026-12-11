@@ -124,3 +124,34 @@ export async function closeSession(counted: number, note: string): Promise<numbe
   });
   return s.id;
 }
+
+/** Corrige el efectivo contado de un corte ya cerrado y deja constancia en la nota. */
+export async function correctCount(id: number, counted: number, reason: string, by: string) {
+  const s = await sessionById(id);
+  if (!s?.closed_at) throw new CashError("Ese corte no existe o sigue abierto.");
+  if (!reason.trim()) throw new CashError("Escribe el motivo de la corrección.");
+  const before = s.counted_cash ?? 0;
+  const mark = `Corregido por ${by}: ${(before / 100).toFixed(2)} → ${(Math.max(0, counted) / 100).toFixed(2)} (${reason.trim().slice(0, 120)})`;
+  await run("UPDATE cash_sessions SET counted_cash = ?, close_note = ? WHERE id = ?", [
+    Math.max(0, counted),
+    [s.close_note, mark].filter(Boolean).join(" · ").slice(0, 1000),
+    id,
+  ]);
+}
+
+/**
+ * Reabre el último corte (si no hay otra caja abierta): vuelve a quedar abierto con el mismo fondo,
+ * sus ventas y movimientos, para registrar lo que faltó y volver a contar.
+ */
+export async function reopenSession(id: number, by: string) {
+  if (await currentSession()) throw new CashError("Ya hay una caja abierta. Ciérrala antes de reabrir otro corte.");
+  const last = await get<{ id: number }>("SELECT id FROM cash_sessions ORDER BY id DESC LIMIT 1");
+  if (!last || last.id !== id) throw new CashError("Solo se puede reabrir el último corte.");
+  const s = await sessionById(id);
+  if (!s?.closed_at) throw new CashError("Ese corte ya está abierto.");
+  const mark = `Reabierta por ${by} (antes se contaron ${((s.counted_cash ?? 0) / 100).toFixed(2)})`;
+  await run(
+    "UPDATE cash_sessions SET closed_at = NULL, counted_cash = NULL, expected_cash = NULL, summary = NULL, close_note = ? WHERE id = ?",
+    [[s.close_note, mark].filter(Boolean).join(" · ").slice(0, 1000), id],
+  );
+}
