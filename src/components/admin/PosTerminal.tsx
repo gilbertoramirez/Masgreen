@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { posSale } from "@/app/admin/actions";
 import { money } from "@/lib/format";
@@ -42,7 +43,16 @@ const newTab = (n: number): OpenTab => ({
 const isEmpty = (t: OpenTab) => Object.keys(t.ticket).length === 0 && !t.customer && !t.phone;
 const tabLabel = (t: OpenTab) => t.customer.trim() || `Pedido ${t.n}`;
 
-export default function PosTerminal({ products, canManage = true }: { products: P[]; canManage?: boolean }) {
+export default function PosTerminal({
+  products,
+  canManage = true,
+  cashOpen = true,
+}: {
+  products: P[];
+  canManage?: boolean;
+  /** si la caja (corte) está abierta; cerrada = no se puede cobrar */
+  cashOpen?: boolean;
+}) {
   // Pedidos abiertos en pestañas: cada uno conserva sus productos y datos
   const [tabs, setTabs] = useState<OpenTab[]>(() => [newTab(1)]);
   const [activeId, setActiveId] = useState(tabs[0].id);
@@ -271,6 +281,7 @@ export default function PosTerminal({ products, canManage = true }: { products: 
         finishTab(chargedId);
       } else {
         setMsg({ ok: false, text: res.error });
+        if (res.cashClosed) router.refresh(); // muestra "Abrir caja para cobrar"
       }
     });
   }
@@ -376,13 +387,19 @@ export default function PosTerminal({ products, canManage = true }: { products: 
           <p className={`rounded-lg p-2 text-sm ${msg.ok ? "bg-green-50 text-green-800" : "bg-red-50 text-red-700"}`}>{msg.text}</p>
         )}
 
-        <button
-          className="btn-primary w-full py-3 text-base"
-          disabled={pending || lines.length === 0 || (method === "efectivo" && cash !== "" && change < 0)}
-          onClick={charge}
-        >
-          {pending ? "Registrando…" : `Cobrar ${money(total)}`}
-        </button>
+        {cashOpen ? (
+          <button
+            className="btn-primary w-full py-3 text-base"
+            disabled={pending || lines.length === 0 || (method === "efectivo" && cash !== "" && change < 0)}
+            onClick={charge}
+          >
+            {pending ? "Registrando…" : `Cobrar ${money(total)}`}
+          </button>
+        ) : (
+          <Link href="/admin/caja" className="btn-primary block w-full py-3 text-center text-base">
+            🔒 Abrir caja para cobrar
+          </Link>
+        )}
         <div className="flex items-center justify-between gap-2">
           {lines.length > 0 ? (
             <button className="text-xs text-cafe-600 underline" onClick={() => setTicket({})}>

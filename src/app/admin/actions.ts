@@ -24,7 +24,7 @@ import {
 } from "@/lib/orders";
 import { getSettings, setSetting } from "@/lib/settings";
 import { sendNtfy } from "@/lib/notify";
-import { addMovement, CashError, closeSession, openSession, correctCount, reopenSession } from "@/lib/cash";
+import { addMovement, CashError, closeSession, currentSession, openSession, correctCount, reopenSession } from "@/lib/cash";
 import { setCategoryPhoto, setProductPhoto } from "@/lib/images";
 import { assignBarcode, findByBarcode, normalizeBarcode, type BarcodeMatch } from "@/lib/barcode";
 import { normalizePhone, type LoyaltyStatus } from "@/lib/loyaltyRules";
@@ -97,9 +97,12 @@ export async function posSale(input: {
       change: number;
       ticket: TicketData | null;
     }
-  | { ok: false; error: string }
+  | { ok: false; error: string; cashClosed?: boolean }
 > {
   const session = await requireStaff();
+  // Sin caja abierta no hay venta: así todo lo cobrado entra en un corte
+  if (!(await currentSession()))
+    return { ok: false, cashClosed: true, error: "La caja está cerrada. Ábrela con tu fondo en Corte de caja antes de cobrar." };
   const pm: PaymentMethod = ["efectivo", "tarjeta", "transferencia"].includes(
     input.paymentMethod,
   )

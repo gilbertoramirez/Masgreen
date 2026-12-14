@@ -18,14 +18,15 @@ export default async function PosPage() {
       {!cash && (
         <Link
           href="/admin/caja"
-          className="mb-3 flex items-center justify-between gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200"
+          className="mb-3 flex items-center justify-between gap-2 rounded-lg bg-red-50 p-3 text-sm text-red-800 ring-1 ring-red-200"
         >
-          <span>🔒 La caja no está abierta. Ábrela con tu fondo para poder hacer el corte al final del día.</span>
+          <span>🔒 La caja está cerrada: no se puede cobrar hasta abrirla con tu fondo.</span>
           <span className="shrink-0 font-semibold underline">Abrir caja ›</span>
         </Link>
       )}
       <PosTerminal
         canManage={admin}
+        cashOpen={Boolean(cash)}
         products={products.map((p) => ({
           id: p.id,
           name: productLabel(p),
